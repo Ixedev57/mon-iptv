@@ -331,7 +331,7 @@ class ScoresPanel {
     const teams = mk(canOpen ? 'button' : 'div', 'sc-teams' + (canOpen ? ' sc-open' : ''));
     if (canOpen) {
       teams.setAttribute('aria-expanded', String(isOpen));
-      teams.title = isOpen ? 'Masquer les détails' : (m.sport === 'foot' ? 'Voir les buteurs, passeurs et stats' : m.sport === 'basket' ? 'Voir les meilleurs joueurs' : 'Voir les stats du match');
+      teams.title = isOpen ? 'Masquer les détails' : (m.sport === 'foot' || m.sport === 'hockey' ? 'Voir les buteurs, passeurs et stats' : m.sport === 'nfl' ? 'Voir les points marqués et les stats' : m.sport === 'basket' ? 'Voir les meilleurs joueurs' : 'Voir les stats du match');
       teams.onclick = () => this.toggleOpen(m);
     }
     if (m.state === 'in') {
@@ -419,7 +419,8 @@ class ScoresPanel {
     if (!d) { box.append(mk('div', 'sc-note', 'Détails indisponibles (' + d0.error + ').')); return box; }
     try {
       if (m.sport === 'foot') { this.footDetail(box, m, d.data); this.statsDetail(box, m, d.data); }
-      else if (m.sport === 'hockey' || m.sport === 'tennis' || m.sport === 'nfl') this.statsDetail(box, m, d.data);
+      else if (m.sport === 'hockey' || m.sport === 'nfl') { this.scoringDetail(box, m, d.data); this.statsDetail(box, m, d.data); }
+      else if (m.sport === 'tennis') this.statsDetail(box, m, d.data);
       else this.nbaDetail(box, m, d.data);
     } catch { box.textContent = ''; box.append(mk('div', 'sc-note', 'Détails indisponibles pour ce match.')); }
     return box;
@@ -437,6 +438,24 @@ class ScoresPanel {
       who.append(name);
       if (g.assist) who.append(mk('div', 'sc-assist', 'Passe D : ' + g.assist));
       line.append(who, mk('span', 'sc-tm', g.team));
+      list.append(line);
+    }
+    box.append(list);
+  }
+  // Hockey : buteurs et passeurs ; NFL : touchdowns, field goals… avec le lanceur de la passe
+  scoringDetail(box, m, data) {
+    const plays = parseScoring(data, m);
+    if (!plays.length) { box.append(mk('div', 'sc-note', (+m.a.score || 0) + (+m.b.score || 0) === 0 ? (m.sport === 'nfl' ? 'Pas encore de points marqués.' : 'Pas encore de but.') : 'Détail des points non disponible pour ce match.')); return; }
+    const list = mk('div', 'sc-goals');
+    for (const g of plays) {
+      const line = mk('div', 'sc-goal' + (g.side === 'b' ? ' away' : ''));
+      line.append(mk('span', 'sc-min', g.minute || ''));
+      const who = mk('div', 'sc-who');
+      const name = mk('div', 'sc-scorer');
+      name.append(mk('span', 'sc-ball', m.sport === 'nfl' ? '🏈' : '🏒'), mk('span', null, g.scorer + (g.note ? ' (' + g.note + ')' : '')));
+      who.append(name);
+      if (g.assist) who.append(mk('div', 'sc-assist', g.assist));
+      line.append(who, mk('span', 'sc-tm', g.score || g.team));
       list.append(line);
     }
     box.append(list);
@@ -486,6 +505,48 @@ class ScoresPanel {
   }
 }
 
+/* ---------- Points marqués : hockey et NFL ---------- */
+const NFL_TYPES = { 'Touchdown': 'TD', 'Passing Touchdown': 'TD', 'Rushing Touchdown': 'TD', 'Receiving Touchdown': 'TD', 'Field Goal': 'FG', 'Field Goal Good': 'FG', 'Safety': 'Safety', 'Two-Point Conversion': '2 pts', 'Defensive Touchdown': 'TD déf.', 'Interception Return Touchdown': 'TD (interception)', 'Fumble Return Touchdown': 'TD (fumble)', 'Punt Return Touchdown': 'TD (retour de punt)', 'Kickoff Return Touchdown': 'TD (retour de kick)' };
+function parseScoring(data, m) {
+  if (!data) return [];
+  let plays = Array.isArray(data.scoringPlays) && data.scoringPlays.length ? data.scoringPlays : ((data.plays || []).filter((p) => p.scoringPlay));
+  const out = [];
+  const perLab = m.sport === 'nfl' ? 'Q' : 'P';
+  for (const p of plays) {
+    const tid = String((p.team && p.team.id) || '');
+    const side = tid && tid === String(m.b.id) ? 'b' : 'a';
+    const per = (p.period && (p.period.number || p.period)) || '';
+    const clock = (p.clock && (p.clock.displayValue || p.clock)) || '';
+    const minute = (per ? (per > (m.sport === 'nfl' ? 4 : 3) ? 'Prol.' : perLab + per) : '') + (clock && typeof clock === 'string' ? ' ' + clock : '');
+    const text = String(p.text || p.shortText || '');
+    const parts = p.participants || [];
+    const ath = (x) => (x && x.athlete && (x.athlete.shortName || x.athlete.displayName)) || '';
+    let scorer = '', assist = '', note = '';
+    if (m.sport === 'hockey') {
+      const sc = parts.find((x) => /scorer/i.test(x.type || '')) || null;
+      const as = parts.filter((x) => /assist/i.test(x.type || ''));
+      scorer = ath(sc) || (/^(.+?)\s*\(\d+\)/.exec(text) || [, text.split(',')[0]])[1];
+      const names = as.length ? as.map(ath) : ((/assists?:\s*(.+)$/i.exec(text) || [, ''])[1].split(/,\s*|\band\b/).map((s) => s.replace(/\(\d+\)/, '').trim()).filter(Boolean));
+      if (/unassisted/i.test(text)) assist = 'Sans passe';
+      else if (names.length) assist = 'Passes : ' + names.join(', ');
+      if (/power ?play|\bPPG\b/i.test(text + ' ' + ((p.strength && p.strength.text) || ''))) note = 'sup. num.';
+      else if (/short ?handed|\bSHG\b/i.test(text)) note = 'inf. num.';
+      else if (/empty ?net|\bENG\b/i.test(text)) note = 'cage vide';
+    } else {
+      const typeText = (p.type && (p.type.text || p.type.abbreviation)) || p.scoringType && p.scoringType.displayName || '';
+      note = NFL_TYPES[typeText] || (/field goal/i.test(text) ? 'FG' : /touchdown|\bTD\b|\byd (pass|run)/i.test(text + ' ' + typeText) ? 'TD' : typeText);
+      const yd = /(\d+)\s*(?:Yd|Yard)s?/i.exec(text);
+      if (yd) note += ', ' + yd[1] + ' yds';
+      scorer = ath(parts.find((x) => /scorer|rusher|receiver|kicker/i.test(x.type || ''))) || (/^(.+?)\s+\d+\s*(?:Yd|Yard)/i.exec(text) || [, text.split(/\s+\d/)[0]])[1];
+      const from = /pass from (.+?)(?:\s*\(|$)/i.exec(text);
+      if (from) assist = 'Passe de ' + from[1].trim();
+    }
+    const hs = p.homeScore, as2 = p.awayScore;
+    out.push({ side, minute: minute.trim(), scorer: (scorer || '').trim() || '?', assist, note, team: side === 'a' ? (m.a.abbr || m.a.name) : (m.b.abbr || m.b.name), score: hs != null && as2 != null ? hs + '-' + as2 : '' });
+  }
+  return out;
+}
+
 /* ---------- Stats d'équipe ---------- */
 const STAT_DEFS = {
   foot: [
@@ -496,7 +557,6 @@ const STAT_DEFS = {
     { label: 'Fautes', names: ['foulsCommitted', 'fouls', 'totalFouls'], re: /^fouls( committed)?$/i }
   ],
   hockey: [
-    { label: 'Tirs', names: ['shotAttempts', 'totalShotAttempts', 'shotsAttempted', 'corsi'], re: /shot attempts|corsi/i },
     { label: 'Tirs cadrés', names: ['shotsTotal', 'shotsOnGoal', 'shots', 'totalShots'], re: /^(shots|sog|shots on goal|total shots)$/i },
     { label: 'Pénalités', names: ['penalties', 'totalPenalties', 'numberOfPenalties'], re: /^(total )?penalties$/i },
     { label: 'Minutes de pénalité', names: ['penaltyMinutes', 'pim', 'PIM'], re: /penalty minutes|^pim$/i }

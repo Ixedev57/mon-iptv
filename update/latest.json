@@ -1,11 +1,12 @@
 {
-  "version": "0.17.3",
+  "version": "0.17.4",
   "electron": 45,
   "asar": "update/app.asar",
-  "size": 1368394,
-  "sha256": "bf40304cf4f527ec37552ec449ddf2c42b0fb20c6beb822638e782a4abf0a9f5",
+  "size": 1372750,
+  "sha256": "7af68cd3fb36dceeb6b3d7235e374711a915e57f5333f0e3dea5c769ce809363",
   "notes": [
-    "Scores : les matchs s’affichent tout de suite quand tu changes d’onglet (NFL…), sans attendre les 30 s de retard"
+    "NHL : buteurs et passeurs dans le détail des matchs",
+    "NFL : touchdowns, field goals… avec le passeur et le score après chaque action"
   ],
   "page": "https://github.com/Ixedev57/mon-iptv"
 }
