@@ -1,13 +1,11 @@
 {
-  "version": "0.17.1",
+  "version": "0.17.2",
   "electron": 45,
   "asar": "update/app.asar",
-  "size": 1367028,
-  "sha256": "894e4521aa5c8dcb20932dc3645e2af5bba8b6961354c96a54b1e72498268f26",
+  "size": 1367915,
+  "sha256": "f27be54eb3ae6536d29e01857c2deaa0475ff008497361a606d04cbfe829bbc5",
   "notes": [
-    "NFL : les matchs du jour s’affichent dans Scores",
-    "NBA, NHL, NFL : la chaîne dédiée à l’équipe est proposée si aucune chaîne FR ne diffuse le match",
-    "Scores : clic droit sur un match en direct pour le regarder"
+    "Scores NFL : diagnostic pour retrouver les matchs du jour"
   ],
   "page": "https://github.com/Ixedev57/mon-iptv"
 }

@@ -22,6 +22,7 @@ const SPORTS = [
   { id: 'tennis', label: 'Tennis' }, { id: 'hockey', label: 'Hockey' }, { id: 'nfl', label: 'NFL' }
 ];
 const SCORE_BASE = 'https://site.api.espn.com/apis/site/v2/sports/';
+const feedLogAt = {};
 
 const scoreStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -178,6 +179,14 @@ class ScoresPanel {
       if (!rs.some((r) => r.ok)) throw new Error(rs[0].error);
       const seen = new Set(), out = [];
       for (const r of rs) if (r.ok) for (const x of parseFeed(r.data, f)) if (!seen.has(x.key)) { seen.add(x.key); out.push(x); }
+      // Journal (diagnostic) : ce que la source renvoie pour la NFL, au plus une fois toutes les 5 min
+      if (f.sport === 'nfl' && Date.now() - (feedLogAt[f.path] || 0) > 300e3) {
+        feedLogAt[f.path] = Date.now();
+        const evs = rs.map((r, i) => (qs[i] || 'défaut') + ': ' + (r.ok ? ((r.data && r.data.events) || []).length + ' évén.' + (r.data && r.data.week ? ' sem. ' + r.data.week.number : '') : 'erreur ' + r.error)).join(', ');
+        const first = rs.find((r) => r.ok && r.data && r.data.events && r.data.events.length);
+        const ex = first ? first.data.events.slice(0, 3).map((e) => (e.shortName || e.name) + ' ' + e.date + ' ' + (((e.status || {}).type || {}).state || '?')).join(' ; ') : '';
+        try { window.iptv.log('[scores] NFL → ' + evs + ' | ' + out.length + ' matchs lus' + (ex ? ' | ' + ex : '')); } catch {}
+      }
       return out;
     };
     const results = await Promise.allSettled(feeds.map(getFeed));
