@@ -443,6 +443,7 @@ ipcMain.handle('update:download', async (evt) => {
       return { ok: false, error: 'Fichier incomplet ou abîmé, réessaie.' };
     }
     upd.file = target;
+    ofs.writeFileSync(target + '.json', JSON.stringify({ version: info.version, size: got }));
     journal('[mise à jour] version ' + info.version + ' téléchargée (' + got + ' octets)');
     return { ok: true };
   } catch (e) {
@@ -450,39 +451,70 @@ ipcMain.handle('update:download', async (evt) => {
     return { ok: false, error: e.message };
   }
 });
-// Quitte, remplace le fichier une fois l'appli fermée, puis la relance
+// Installation : un petit programme lancé avec le moteur de l'appli lui-même (sans fenêtre, sans terminal)
+// attend que l'appli soit fermée, remplace app.asar, puis la relance.
+const HELPER_SRC = `
+process.noAsar = true;
+const fs = require('fs'), cp = require('child_process');
+const [pid, from, to, exe, bundle, logf, argsJson] = process.argv.slice(2);
+const relArgs = (() => { try { return JSON.parse(argsJson || '[]'); } catch { return []; } })();
+const log = (m) => { try { fs.appendFileSync(logf, new Date().toISOString() + ' [mise à jour] ' + m + '\\n'); } catch {} };
+const alive = () => { try { process.kill(Number(pid), 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  for (let i = 0; i < 240 && alive(); i++) await sleep(250);
+  await sleep(800);
+  let ok = false, err = '';
+  for (let i = 0; i < 60 && !ok; i++) {
+    try { fs.renameSync(from, to); ok = true; }
+    catch (e) { err = e.code || e.message; try { fs.copyFileSync(from, to); fs.unlinkSync(from); ok = true; } catch (e2) { err = e2.code || e2.message; await sleep(500); } }
+  }
+  try { fs.unlinkSync(from + '.json'); } catch {}
+  log(ok ? 'fichier remplacé, relance' : 'remplacement impossible (' + err + '), relance de l\\'ancienne version');
+  const env = Object.assign({}, process.env); delete env.ELECTRON_RUN_AS_NODE;
+  if (bundle) {
+    try { cp.execFileSync('xattr', ['-cr', bundle]); } catch {}
+    try { cp.execFileSync('codesign', ['--force', '--deep', '-s', '-', bundle]); } catch {}
+    cp.spawn('open', [bundle], { detached: true, stdio: 'ignore', env }).unref();
+  } else cp.spawn(exe, relArgs, { detached: true, stdio: 'ignore', env }).unref();
+  setTimeout(() => process.exit(0), 500);
+})();
+`;
+function launchUpdateHelper(file) {
+  const dir = path.dirname(file);
+  const helper = path.join(os.tmpdir(), 'moniptv-maj.js');
+  fs.writeFileSync(helper, HELPER_SRC);
+  const bundle = process.platform === 'darwin' ? path.resolve(process.execPath, '..', '..', '..') : '';
+  const logf = path.join(app.getPath('userData'), 'journal-lecture.txt');
+  const args = [helper, String(process.pid), file, path.join(dir, 'app.asar'), process.execPath, bundle, logf, JSON.stringify(process.argv.slice(app.isPackaged ? 1 : 2))];
+  spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+}
 ipcMain.handle('update:install', () => {
   if (!upd.file) return false;
-  const dir = path.dirname(upd.file);
-  const asar = path.join(dir, 'app.asar');
-  const pid = process.pid;
-  const stamp = Date.now();
-  if (process.platform === 'win32') {
-    const script = path.join(os.tmpdir(), 'moniptv-maj-' + stamp + '.cmd');
-    fs.writeFileSync(script, [
-      '@echo off', 'set N=0',
-      ':wait', `tasklist /FI "PID eq ${pid}" /NH 2>nul | find "${pid}" >nul`, 'if errorlevel 1 goto move', 'ping -n 2 127.0.0.1 >nul', 'goto wait',
-      ':move', `move /Y "${upd.file}" "${asar}" >nul 2>&1`, 'if not errorlevel 1 goto done', 'set /a N+=1', 'if %N% GEQ 20 goto done', 'ping -n 2 127.0.0.1 >nul', 'goto move',
-      ':done', `start "" "${process.execPath}"`, '(goto) 2>nul & del "%~f0"', ''
-    ].join('\r\n'));
-    spawn('cmd.exe', ['/d', '/c', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  } else {
-    const appBundle = process.platform === 'darwin' ? path.resolve(process.execPath, '..', '..', '..') : null;
-    const q = (x) => "'" + String(x).replace(/'/g, "'\\''") + "'";
-    const script = path.join(os.tmpdir(), 'moniptv-maj-' + stamp + '.sh');
-    fs.writeFileSync(script, [
-      '#!/bin/sh',
-      `while kill -0 ${pid} 2>/dev/null; do sleep 0.5; done`,
-      `mv -f ${q(upd.file)} ${q(asar)}`,
-      appBundle ? `xattr -cr ${q(appBundle)} 2>/dev/null; codesign --force --deep -s - ${q(appBundle)} >/dev/null 2>&1; open ${q(appBundle)}` : `nohup ${q(process.execPath)} ${process.argv.slice(1).map(q).join(' ')} >/dev/null 2>&1 &`,
-      'rm -f "$0"', ''
-    ].join('\n'), { mode: 0o755 });
-    spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
-  }
   journal('[mise à jour] installation de la version ' + (upd.info && upd.info.version) + ', redémarrage');
-  setTimeout(() => app.quit(), 200);
+  launchUpdateHelper(upd.file);
+  setTimeout(() => app.exit(0), 300);
   return true;
 });
+// Au lancement : une mise à jour téléchargée mais pas encore installée ? On l'installe maintenant.
+function applyPendingUpdate() {
+  if (!app.isPackaged && !process.env.MONIPTV_UPDATE_DIR) return false;
+  const ofs = require('original-fs');
+  const dir = process.env.MONIPTV_UPDATE_DIR || process.resourcesPath;
+  const file = path.join(dir, 'app.asar.new');
+  if (!ofs.existsSync(file)) return false;
+  let meta = null;
+  try { meta = JSON.parse(ofs.readFileSync(file + '.json', 'utf8')); } catch {}
+  if (meta && cmpVer(meta.version, app.getVersion()) > 0 && ofs.statSync(file).size === meta.size) {
+    journal('[mise à jour] version ' + meta.version + ' en attente : installation au lancement');
+    launchUpdateHelper(file);
+    app.exit(0);
+    return true;
+  }
+  try { ofs.unlinkSync(file); } catch {}
+  try { ofs.unlinkSync(file + '.json'); } catch {}
+  return false;
+}
 ipcMain.handle('update:page', () => { if (upd.info && upd.info.page) shell.openExternal(upd.info.page); return true; });
 
 app.on('will-quit', () => {
@@ -491,6 +523,7 @@ app.on('will-quit', () => {
 });
 
 app.whenReady().then(() => {
+  if (applyPendingUpdate()) return;
   const { session } = require('electron');
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
     const h = d.requestHeaders;
