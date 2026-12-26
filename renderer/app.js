@@ -667,8 +667,10 @@ function setMode(mode) {
   $('view-live').hidden = mode !== 'live';
   $('view-vod').hidden = !(mode === 'films' || mode === 'series');
   $('view-grid').hidden = mode !== 'grid';
-  $('search').placeholder = { live: 'Rechercher une chaîne…', films: 'Rechercher un film…', series: 'Rechercher une série…', grid: 'Rechercher un match, une équipe, une chaîne…', favs: 'Rechercher dans mes favoris…', resume: 'Rechercher…', discover: 'Rechercher…' }[mode];
-  if (mode !== 'live') stopPlayer('main');
+  $('view-search').hidden = mode !== 'search';
+  $('search').placeholder = mode === 'grid' ? 'Rechercher un match, une équipe, une chaîne…' : 'Chaîne, film, série…';
+  if (mode !== 'search' && typeof GS !== 'undefined' && $('search').value && mode !== 'grid') { $('search').value = ''; S.q = ''; }
+  if (mode !== 'live' && mode !== 'search') stopPlayer('main');
 }
 
 async function openVod(kind, cat) {
@@ -834,7 +836,8 @@ document.addEventListener('keydown', (e) => {
 let searchTimer;
 $('search').addEventListener('input', (e) => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { S.q = e.target.value.trim(); if (S.mode === 'live') renderChannels(); else if (S.mode === 'grid') renderGrid(); else renderVod(true); }, 150);
+  // Partout sauf le Programme sport : recherche dans les chaînes, films et séries à la fois (search.js)
+  searchTimer = setTimeout(() => { if (S.mode === 'grid') { S.q = e.target.value.trim(); renderGrid(); } else globalSearch(e.target.value); }, 200);
 });
 
 $('btn-logout').onclick = async () => {

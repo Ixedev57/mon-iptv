@@ -396,7 +396,7 @@ $('grid-refresh').onclick = () => loadSportGuide(true);
 /* ---------- Prochain match de tes équipes (sous « Scores », sans notification) ----------
    Le calendrier vient d'ESPN ; la chaîne vient du guide TV de ton abonnement. */
 const NM = { matches: [], at: 0, busy: false };
-const FEED_ORIGIN = { 'Ligue 1': 'FR', 'Premier League': 'UK', 'LaLiga': 'ES', 'Serie A': 'IT', 'Bundesliga': 'DE', 'NBA': 'US', 'NHL': 'US' };
+const FEED_ORIGIN = { 'Ligue 1': 'FR', 'Premier League': 'UK', 'LaLiga': 'ES', 'Serie A': 'IT', 'Bundesliga': 'DE', 'NBA': 'US', 'NHL': 'US', 'NFL': 'US' };
 async function pollNextMatch() {
   if (NM.busy || !G.teams.length || !store.get('nextMatch', true)) return;
   NM.busy = true;

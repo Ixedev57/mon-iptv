@@ -246,6 +246,7 @@ const TP_SPORTS = [
   { id: 'basket', label: 'Basket', leagues: [{ name: 'NBA', path: 'basketball/nba' }, { name: 'Betclic Élite', list: ['ASVEL', 'Monaco', 'Paris Basketball', 'Strasbourg', 'Dijon', 'Bourg-en-Bresse', 'Le Mans', 'Cholet', 'Nanterre', 'Limoges'] }] },
   { id: 'tennis', label: 'Tennis', leagues: [{ name: 'ATP', list: ['Sinner', 'Alcaraz', 'Djokovic', 'Zverev', 'Fritz', 'Medvedev', 'Ruud', 'Fils', 'Humbert', 'Mpetshi Perricard', 'Monfils'] }, { name: 'WTA', list: ['Sabalenka', 'Swiatek', 'Gauff', 'Rybakina', 'Pegula', 'Paolini', 'Andreeva', 'Garcia'] }] },
   { id: 'hockey', label: 'Hockey', leagues: [{ name: 'NHL', path: 'hockey/nhl' }] },
+  { id: 'nfl', label: 'NFL', leagues: [{ name: 'NFL', path: 'football/nfl' }] },
   { id: 'rugby', label: 'Rugby', leagues: [
     { name: 'Top 14', list: ['Stade Toulousain', 'La Rochelle', 'Toulon', 'Bordeaux-Bègles', 'Racing 92', 'Stade Français', 'Clermont', 'Castres', 'Montpellier', 'Pau', 'Bayonne', 'Lyon', 'Perpignan', 'Vannes'] },
     { name: 'Sélections', list: ['France', 'Irlande', 'Angleterre', 'Écosse', 'Pays de Galles', 'Italie', 'Nouvelle-Zélande', 'Afrique du Sud', 'Australie', 'Argentine'] }

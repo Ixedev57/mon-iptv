@@ -14,11 +14,12 @@ const SCORE_FEEDS = [
   { sport: 'basket', path: 'basketball/nba', name: 'NBA' },
   { sport: 'tennis', path: 'tennis/atp', name: 'ATP' },
   { sport: 'tennis', path: 'tennis/wta', name: 'WTA' },
-  { sport: 'hockey', path: 'hockey/nhl', name: 'NHL' }
+  { sport: 'hockey', path: 'hockey/nhl', name: 'NHL' },
+  { sport: 'nfl', path: 'football/nfl', name: 'NFL' }
 ];
 const SPORTS = [
   { id: 'all', label: 'Tout' }, { id: 'fav', label: 'Favoris' }, { id: 'foot', label: 'Foot' }, { id: 'basket', label: 'Basket' },
-  { id: 'tennis', label: 'Tennis' }, { id: 'hockey', label: 'Hockey' }
+  { id: 'tennis', label: 'Tennis' }, { id: 'hockey', label: 'Hockey' }, { id: 'nfl', label: 'NFL' }
 ];
 const SCORE_BASE = 'https://site.api.espn.com/apis/site/v2/sports/';
 
@@ -34,7 +35,7 @@ function frStatus(state, t, sport) {
   if (map[t]) return map[t];
   let s = t;
   s = s.replace(/^Final\b.*$/i, 'Terminé');
-  s = s.replace(/(\d)(st|nd|rd|th) Quarter/i, 'Q$1').replace(/(\d)(st|nd|rd|th)\b/i, sport === 'hockey' ? 'P$1' : sport === 'basket' ? 'Q$1' : '$1e');
+  s = s.replace(/(\d)(st|nd|rd|th) Quarter/i, 'Q$1').replace(/(\d)(st|nd|rd|th)\b/i, sport === 'hockey' ? 'P$1' : (sport === 'basket' || sport === 'nfl') ? 'Q$1' : '$1e');
   s = s.replace(/\bOT\b/, 'Prol.').replace(/\bHalf\b/i, 'Mi-temps').replace(/\bSet\b/i, 'Set');
   return s;
 }
@@ -299,14 +300,14 @@ class ScoresPanel {
   }
 
   row(m) {
-    const canOpen = m.state !== 'pre' && ['foot', 'basket', 'hockey', 'tennis'].includes(m.sport);
+    const canOpen = m.state !== 'pre' && ['foot', 'basket', 'hockey', 'tennis', 'nfl'].includes(m.sport);
     const isOpen = canOpen && this.open.has(m.key);
     const item = mk('div', 'sc-item' + (isOpen ? ' open' : ''));
     const r = mk('div', 'sc-row' + (m.state === 'in' ? ' is-live' : '') + (this.changed && this.changed.has(m.key) ? ' flash' : ''));
     const teams = mk(canOpen ? 'button' : 'div', 'sc-teams' + (canOpen ? ' sc-open' : ''));
     if (canOpen) {
       teams.setAttribute('aria-expanded', String(isOpen));
-      teams.title = isOpen ? 'Masquer les détails' : (m.sport === 'foot' ? 'Voir les buteurs et passeurs' : 'Voir les meilleurs joueurs');
+      teams.title = isOpen ? 'Masquer les détails' : (m.sport === 'foot' ? 'Voir les buteurs, passeurs et stats' : m.sport === 'basket' ? 'Voir les meilleurs joueurs' : 'Voir les stats du match');
       teams.onclick = () => this.toggleOpen(m);
     }
     const lead = winnerSide(m);
@@ -386,7 +387,7 @@ class ScoresPanel {
     if (!d) { box.append(mk('div', 'sc-note', 'Détails indisponibles (' + d0.error + ').')); return box; }
     try {
       if (m.sport === 'foot') { this.footDetail(box, m, d.data); this.statsDetail(box, m, d.data); }
-      else if (m.sport === 'hockey' || m.sport === 'tennis') this.statsDetail(box, m, d.data);
+      else if (m.sport === 'hockey' || m.sport === 'tennis' || m.sport === 'nfl') this.statsDetail(box, m, d.data);
       else this.nbaDetail(box, m, d.data);
     } catch { box.textContent = ''; box.append(mk('div', 'sc-note', 'Détails indisponibles pour ce match.')); }
     return box;
@@ -468,6 +469,15 @@ const STAT_DEFS = {
     { label: 'Pénalités', names: ['penalties', 'totalPenalties', 'numberOfPenalties'], re: /^(total )?penalties$/i },
     { label: 'Minutes de pénalité', names: ['penaltyMinutes', 'pim', 'PIM'], re: /penalty minutes|^pim$/i }
   ],
+  nfl: [
+    { label: 'Yards gagnés', names: ['totalYards'], re: /total yards/i },
+    { label: 'Yards à la passe', names: ['netPassingYards', 'passingYards'], re: /^(net )?passing( yards)?$/i },
+    { label: 'Yards à la course', names: ['rushingYards'], re: /^rushing( yards)?$/i },
+    { label: '1ers downs', names: ['firstDowns'], re: /(1st|first) downs/i },
+    { label: '3e tentatives réussies', names: ['thirdDownEff'], re: /3rd down/i, frac: true },
+    { label: 'Ballons perdus', names: ['turnovers'], re: /turnovers/i },
+    { label: 'Possession', names: ['possessionTime'], re: /possession/i, time: true }
+  ],
   tennis: [
     { label: 'Aces', names: ['aces', 'ace'], re: /^aces?$/i },
     { label: '1er service réussi', names: ['firstServePct', 'firstServePercentage', 'firstServe', 'firstServeIn', 'firstServesIn'], re: /(1st|first) serves?( %| in| percentage)?$/i, pct: true },
@@ -515,7 +525,8 @@ function findStatPair(data, m) {
 function statValue(x, def) {
   const disp = String(x.displayValue != null ? x.displayValue : x.value).trim();
   const pctIn = /\((\d+(?:[.,]\d+)?)\s*%\)/.exec(disp);
-  const fr = /^(\d+)\s*\/\s*(\d+)/.exec(disp);
+  const fr = /^(\d+)\s*[\/-]\s*(\d+)/.exec(disp);
+  if (def.time) { const t = /^(\d+):(\d{2})/.exec(disp); return t ? { v: +t[1] * 60 + +t[2], d: disp } : null; }
   let v, d = disp;
   if (def.pct) {
     if (pctIn) v = parseFloat(pctIn[1].replace(',', '.'));
@@ -623,9 +634,9 @@ function clockText(m) {
     if (secs >= cap) return Math.round(cap / 60) + '\u2019+';
     return Math.floor(secs / 60) + ':' + pad2(secs % 60);
   }
-  if (m.sport === 'basket' || m.sport === 'hockey') {
-    const regular = m.sport === 'basket' ? 4 : 3;
-    const per = m.period > regular ? 'Prol.' : (m.sport === 'basket' ? 'Q' : 'P') + m.period;
+  if (m.sport === 'basket' || m.sport === 'hockey' || m.sport === 'nfl') {
+    const regular = m.sport === 'hockey' ? 3 : 4;
+    const per = m.period > regular ? 'Prol.' : (m.sport === 'hockey' ? 'P' : 'Q') + m.period;
     if (!m.running && /end|fin|half|mi-temps/i.test(m.status)) return m.status;
     const left = Math.max(0, Math.ceil(m.clock - since));
     return per + ' ' + Math.floor(left / 60) + ':' + pad2(left % 60);

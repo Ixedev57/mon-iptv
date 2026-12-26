@@ -623,3 +623,15 @@ button.nm-card:hover { background: rgba(255,255,255,.12); }
 .update-btn.ready { background: var(--green, #30d158); color: #fff; }
 .update-btn.busy { cursor: default; }
 .upd-notes { margin: 8px 0 0; white-space: pre-wrap; font: 12px/1.45 inherit; color: var(--text2); max-height: 140px; overflow: auto; }
+
+/* ---------- Recherche globale ---------- */
+.gs-sec { margin-bottom: 28px; }
+.gs-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.gs-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.gs-count { font-size: 13px; color: var(--text3); }
+.gs-chans { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.gs-ch { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.gs-ch:hover { background: rgba(255,255,255,.12); }
+.gs-ch .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
+.gs-more { margin-top: 12px; }
