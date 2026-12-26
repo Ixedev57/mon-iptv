@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src * data: blob:; media-src 'self' * blob: data:; connect-src *; worker-src 'self' blob:">
+<title>Mon IPTV</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Connexion -->
+<div id="login-screen" class="login-wrap" hidden>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <div class="login-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
+    <h1>Mon IPTV</h1>
+    <p class="secondary-text">Connecte-toi avec les infos Xtream de ton abonnement. Elles restent sur ce PC.</p>
+    <div class="field-group">
+      <label class="field"><span>Serveur</span><input id="f-server" type="text" placeholder="http://serveur.exemple:8080" required spellcheck="false"></label>
+      <label class="field"><span>Utilisateur</span><input id="f-user" type="text" autocomplete="username" required spellcheck="false"></label>
+      <label class="field"><span>Mot de passe</span><input id="f-pass" type="password" autocomplete="current-password" required></label>
+    </div>
+    <label class="check"><input id="f-remember" type="checkbox" checked>Se souvenir de moi</label>
+    <p id="login-error" class="error" role="alert" hidden></p>
+    <button id="login-btn" class="btn-primary btn-lg" type="submit">Se connecter</button>
+  </form>
+</div>
+
+<!-- Chargement au lancement -->
+<div id="loading-screen" class="loading" hidden>
+  <div class="loading-card">
+    <div class="login-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
+    <h1>Mon IPTV</h1>
+    <ol class="steps" aria-live="polite">
+      <li id="step-connect" class="step"><span class="step-icon"></span><span class="step-label">Connexion au serveur</span><span class="step-info"></span></li>
+      <li id="step-channels" class="step"><span class="step-icon"></span><span class="step-label">Chargement des chaînes</span><span class="step-info"></span></li>
+      <li id="step-guide" class="step"><span class="step-icon"></span><span class="step-label">Préparation du programme sport</span><span class="step-info"></span></li>
+    </ol>
+    <div class="load-bar" aria-hidden="true"><span id="load-bar"></span></div>
+    <p id="loading-text" class="secondary-text"></p>
+    <button id="loading-skip" class="btn-link" hidden>Continuer sans attendre le guide</button>
+  </div>
+</div>
+
+<!-- Appli -->
+<div id="app-screen" class="app" hidden>
+  <aside class="sidebar">
+    <div class="side-brand"><span class="app-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Mon IPTV</div>
+    <label class="side-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+      <input id="search" type="search" placeholder="Rechercher" aria-label="Rechercher">
+    </label>
+    <nav class="side-nav" aria-label="Rubriques">
+      <button id="tab-favs" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>Favoris</button>
+      <button id="tab-resume" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10.5 9l4.5 3-4.5 3z"/></svg><span class="grow">Reprendre</span><span id="resume-count" class="nav-count" hidden></span></button>
+      <div class="nav-sep"></div>
+      <button id="tab-live" class="nav-item active"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg>En direct</button>
+      <button id="tab-grid" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/></svg>Programme sport</button>
+      <button id="tab-films" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 3.5v17M16.5 3.5v17M3.5 8h4M3.5 12h4M3.5 16h4M16.5 8h4M16.5 12h4M16.5 16h4"/></svg>Films</button>
+      <button id="tab-series" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M8 2.5l4 3.5 4-3.5"/></svg>Séries</button>
+      <button id="tab-discover" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Découvrir</button>
+      <div class="nav-sep"></div>
+      <button id="btn-scores" class="nav-item" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Scores</button>
+      <div id="next-match" class="next-match" hidden></div>
+    </nav>
+    <div class="side-foot">
+      <button id="btn-update" class="update-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="upd-label">Mise à jour</span></button>
+      <div id="server-state" class="server-state" role="status"><span id="status-dot" class="status-dot"></span><span id="status-text">Serveur connecté</span></div>
+      <div class="foot-row">
+        <button id="btn-settings" class="nav-item"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="grow">Réglages</span></button>
+        <button id="btn-help" class="help-btn" aria-label="Aide : découvrir l’appli" title="Aide">?</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div id="main-row" class="main-row">
+      <!-- En direct -->
+      <div id="view-live" class="live">
+        <section class="channels" aria-label="Chaînes">
+          <div class="channels-head">
+            <div class="popup">
+              <button id="cat-btn" class="popup-btn popup-plain" aria-haspopup="true" aria-expanded="false"><span id="cat-title">Chaînes</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+              <div id="cat-list" class="menu" role="menu" hidden></div>
+            </div>
+            <span id="ch-count" class="tertiary-text"></span>
+          </div>
+          <div id="ch-list" class="ch-list"></div>
+        </section>
+        <main class="player-col">
+          <div class="player" id="player">
+            <video id="video" playsinline></video>
+            <div class="pctrl">
+              <button id="c-play" class="cbtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="i-pause"><rect x="6.5" y="5" width="3.5" height="14" rx="1.2"/><rect x="14" y="5" width="3.5" height="14" rx="1.2"/></g><path id="i-play" d="M8 5.5v13l10.5-6.5z" style="display:none"/></svg></button>
+              <button id="c-mute" class="cbtn" aria-label="Couper le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M11 5L6.5 9H3.5v6h3L11 19z"/><path class="waves" d="M15.5 9a4.5 4.5 0 010 6M18.5 6a8.5 8.5 0 010 12"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+              <input id="c-vol" class="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume">
+              <span class="live-pill"><span class="live-dot"></span>EN DIRECT</span>
+              <span class="grow"></span>
+              <button id="c-side" class="cbtn" aria-label="Mettre les scores de l’autre côté" title="Scores à gauche / à droite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></button>
+              <button id="c-scores" class="cbtn" aria-label="Afficher les scores" aria-pressed="false" title="Scores à côté du direct"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg></button>
+              <button id="c-full" class="cbtn" aria-label="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+            </div>
+            <div class="player-top">
+              <span id="now-name" class="now-name"></span>
+              <span id="compat-badge" class="glass-pill" title="Le flux est converti par l’appli pour pouvoir être lu" hidden>Mode compatibilité</span>
+              <button id="btn-fav" class="fav-btn" aria-label="Ajouter aux favoris" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg></button>
+            </div>
+            <div id="player-msg" class="player-msg">Choisis une chaîne pour commencer</div>
+            <div id="player-toast" class="player-toast" role="status" hidden></div>
+          </div>
+          <div class="epg">
+            <div class="card"><div class="eyebrow">En ce moment</div><div id="epg-now" class="epg-title">—</div>
+              <div class="epg-bar"><span id="epg-start"></span><span class="bar"><span id="epg-pct"></span></span><span id="epg-end"></span></div></div>
+            <div class="card"><div class="eyebrow">À suivre</div><div id="epg-next" class="epg-title">—</div><div id="epg-next-time" class="tertiary-text"></div></div>
+          </div>
+        </main>
+      </div>
+
+      <!-- Favoris -->
+      <section id="view-favs" class="page" hidden>
+        <header class="page-head">
+          <div><h1>Favoris</h1><div class="secondary-text">Clic droit sur une chaîne, un film ou une série pour l’ajouter ou le retirer.</div></div>
+          <div id="fav-tabs" class="segmented" role="tablist" aria-label="Type de favoris">
+            <button role="tab" data-k="chans" class="on">Chaînes</button><button role="tab" data-k="films">Films</button><button role="tab" data-k="series">Séries</button>
+          </div>
+        </header>
+        <div id="fav-content"></div>
+      </section>
+
+      <!-- Reprendre la lecture -->
+      <section id="view-resume" class="page" hidden>
+        <header class="page-head">
+          <div><h1>Reprendre la lecture</h1><div class="secondary-text">Les films et épisodes commencés. Clic droit pour en retirer un.</div></div>
+        </header>
+        <div id="resume-grid" class="resume-grid"></div>
+      </section>
+
+      <!-- Films / séries -->
+      <section id="view-vod" class="page" hidden>
+        <header class="page-head">
+          <div>
+            <h1 id="vod-kind">Films</h1>
+            <div id="vod-count" class="secondary-text"></div>
+          </div>
+          <div class="toolbar">
+            <div class="popup">
+              <button id="vod-cat-btn" class="popup-btn" aria-haspopup="true" aria-expanded="false"><span id="vod-title">Tous les films</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+              <div id="vod-cat-menu" class="menu menu-right" role="menu" hidden></div>
+            </div>
+          </div>
+        </header>
+        <div id="vod-grid" class="poster-grid"></div>
+        <button id="vod-more" class="btn-secondary" hidden>Afficher plus</button>
+      </section>
+
+      <!-- Découvrir -->
+      <section id="view-discover" class="page" hidden>
+        <header class="page-head">
+          <div><h1>Découvrir</h1><div class="secondary-text">5 questions sur ton envie du moment, 5 idées prises dans ton abonnement.</div></div>
+          <div class="toolbar"><div id="disc-kind" class="segmented" role="tablist"><button role="tab" data-k="films" class="on">Films</button><button role="tab" data-k="series">Séries</button></div></div>
+        </header>
+        <div id="disc-body"></div>
+      </section>
+
+      <!-- Programme sport -->
+      <section id="view-grid" class="page" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Programme sport</h1>
+            <div id="grid-status" class="secondary-text"></div>
+          </div>
+          <div class="toolbar">
+            <button id="grid-refresh" class="icon-btn" aria-label="Actualiser le guide" title="Actualiser le guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg></button>
+          </div>
+        </header>
+        <div class="filter-bar">
+          <div id="grid-days" class="segmented" role="tablist" aria-label="Jour"></div>
+          <div class="filter-right">
+            <div class="popup">
+              <button id="grid-sport-btn" class="popup-btn" aria-haspopup="true" aria-expanded="false"><span id="grid-sport-label">Tous les sports</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+              <div id="grid-sport-menu" class="menu" role="menu" hidden></div>
+            </div>
+            <div class="popup">
+              <button id="grid-comp-btn" class="popup-btn" aria-haspopup="true" aria-expanded="false" disabled><span id="grid-comp-label">Championnat</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+              <div id="grid-comp-menu" class="menu menu-right" role="menu" hidden></div>
+            </div>
+            <button id="grid-fav-toggle" class="toggle-pill" aria-pressed="false">★ Mes équipes</button>
+          </div>
+        </div>
+        <div id="grid-list" class="grid-list"></div>
+      </section>
+
+      <!-- Colonne Scores -->
+      <aside id="scores-dock" class="scores-dock" aria-label="Scores en direct" hidden></aside>
+    </div>
+  </div>
+</div>
+
+<!-- Réglages -->
+<div id="settings-sheet" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="sheet-head"><h2 id="settings-title">Réglages</h2><button id="settings-close" class="btn-link">Terminé</button></div>
+    <div class="sheet-body">
+
+      <div class="list-title">Mon abonnement</div>
+      <div id="acct-info" class="inset-list static"></div>
+
+      <div class="list-title">Préférences</div>
+      <div class="inset-list">
+        <div class="set-row">
+          <div class="set-text"><div class="set-label">Mon pays</div><div class="set-desc">Les chaînes de ce pays passent en premier dans le Programme sport et dans les alertes.</div></div>
+          <select id="country-select" aria-label="Mon pays"></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><div class="set-label">Couleur de l’appli</div><div class="set-desc">La couleur des boutons et des éléments sélectionnés.</div></div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+      </div>
+
+      <div class="list-title">Lecture</div>
+      <div class="inset-list">
+        <label class="set-row">
+          <div class="set-text"><div class="set-label">Changer de qualité si la chaîne coupe</div><div class="set-desc">Si l’image reste bloquée 10 secondes, l’appli passe sur la même chaîne dans une autre qualité (FHD → HD → SD), dans la même langue.</div></div>
+          <input id="opt-autoswitch" type="checkbox" role="switch" class="switch">
+        </label>
+      </div>
+
+      <div class="list-title" id="teams-title">Sport</div>
+      <div class="inset-list">
+        <div class="set-row set-col">
+          <div class="set-text"><div class="set-label">Mes équipes</div><div class="set-desc">Leurs matchs sont mis en avant dans le Programme sport. L’appli reconnaît aussi leurs autres noms (PSG = Paris SG).</div></div>
+          <div id="grid-team-chips" class="team-chips"></div>
+          <div class="team-actions">
+            <button id="open-team-picker" class="btn-secondary btn-sm" type="button">Choisir dans la liste</button>
+            <form id="team-form" class="team-form">
+              <input id="team-input" type="text" placeholder="ou tape un nom…" aria-label="Ajouter une équipe à la main">
+              <button class="btn-primary btn-sm" type="submit">Ajouter</button>
+            </form>
+          </div>
+        </div>
+        <label class="set-row">
+          <div class="set-text"><div class="set-label">Prochain match de mes équipes</div><div class="set-desc">Sous « Scores » (à gauche) : les matchs de tes équipes du jour, avec l’heure et la chaîne. Aucune notification.</div></div>
+          <input id="opt-notify" type="checkbox" role="switch" class="switch">
+        </label>
+        <div class="set-row">
+          <div class="set-text"><div class="set-label">Retarder les scores</div><div class="set-desc">Le direct IPTV a souvent du retard : les scores s’affichent avec le même décalage pour ne pas te gâcher un but.</div></div>
+          <select id="score-delay" aria-label="Retard des scores">
+            <option value="0">Aucun</option><option value="15">15 s</option><option value="30">30 s</option>
+            <option value="45">45 s</option><option value="60">1 min</option><option value="90">1 min 30</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="list-title">Mises à jour</div>
+      <div class="inset-list">
+        <div class="set-row">
+          <div class="set-text"><div class="set-label" id="upd-version">Version</div><div class="set-desc" id="upd-status">L’appli vérifie toute seule s’il y a une nouvelle version. Un bouton apparaît alors en bas à gauche : un clic pour télécharger, un clic pour redémarrer.</div><pre id="upd-notes" class="upd-notes" hidden></pre></div>
+          <button id="upd-action" class="btn-secondary btn-sm">Rechercher</button>
+        </div>
+      </div>
+
+      <div class="list-title">Aide</div>
+      <div class="inset-list">
+        <button id="replay-tour" class="list-btn list-btn-left">Revoir la visite de l’appli</button>
+      </div>
+
+      <div class="inset-list logout-box"><button id="btn-logout" class="list-btn danger">Se déconnecter</button></div>
+      <p class="footnote center-text">Se déconnecter efface tes identifiants de ce PC. Tes favoris et réglages sont gardés.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Choix des équipes (première connexion) -->
+<div id="teams-sheet" class="modal" hidden>
+  <div class="sheet sheet-teams" role="dialog" aria-modal="true" aria-labelledby="tp-title">
+    <div class="tp-head">
+      <div class="tp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg></div>
+      <h2 id="tp-title">Choisis tes équipes</h2>
+      <p class="secondary-text">Leurs matchs passeront en premier dans le Programme sport, et ceux du jour s’afficheront sous « Scores » avec la chaîne.</p>
+    </div>
+    <div class="tp-filters">
+      <div id="tp-sports" class="segmented" role="tablist" aria-label="Sport"></div>
+      <div class="tp-row">
+        <div id="tp-leagues" class="tp-leagues"></div>
+        <label class="side-search tp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="tp-q" type="search" placeholder="Rechercher une équipe" aria-label="Rechercher une équipe"></label>
+      </div>
+    </div>
+    <div id="tp-grid" class="tp-grid"></div>
+    <div class="tp-foot">
+      <div id="tp-chosen" class="tp-chosen"></div>
+      <button id="tp-later" class="btn-link">Plus tard</button>
+      <button id="tp-ok" class="btn-primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Aide : visite rapide -->
+<div id="help-sheet" class="modal" hidden>
+  <div class="sheet sheet-help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="sheet-head"><h2 id="help-title">Découvrir l’appli</h2><button id="help-close" class="icon-btn icon-sm" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+    <div id="help-slide" class="help-slide"></div>
+    <div class="help-foot">
+      <div id="help-dots" class="help-dots" aria-hidden="true"></div>
+      <button id="help-prev" class="btn-link">Précédent</button>
+      <button id="help-next" class="btn-primary">Suivant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Suggestion de la visite au premier lancement -->
+<div id="tour-hint" class="tour-hint" role="dialog" aria-labelledby="tour-hint-title" hidden>
+  <div id="tour-hint-title" class="tour-hint-title">Nouveau sur Mon IPTV ?</div>
+  <div class="secondary-text">Découvre l’essentiel en 5 écrans (moins d’une minute).</div>
+  <div class="tour-hint-btns"><button id="tour-no" class="btn-link">Non merci</button><button id="tour-yes" class="btn-primary btn-sm">Voir la visite</button></div>
+</div>
+
+<!-- Menu clic droit -->
+<div id="ctx-menu" class="menu ctx-menu" role="menu" hidden></div>
+
+<!-- Film / série -->
+<div id="modal" class="modal" hidden>
+  <div class="sheet sheet-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="sheet-head"><h2 id="modal-title"></h2><button id="modal-close" class="icon-btn icon-sm" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+    <div class="modal-body">
+      <div class="player modal-player"><video id="modal-video" controls playsinline></video><div id="modal-msg" class="player-msg" hidden></div>
+        <button id="vod-tracks-btn" class="tk-btn" hidden title="Changer la langue et les sous-titres"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h3M12 12h5M7 15.5h6M15 15.5h2"/></svg><span>Langue · Sous-titres</span></button>
+        <div id="vod-tracks" class="tk-pop" hidden></div>
+        <div id="vod-bar" class="vod-bar" hidden>
+          <button id="vb-play" class="vb-btn" aria-label="Lecture / pause"><svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></svg></button>
+          <button id="vb-back" class="vb-btn vb-txt" title="Reculer de 10 s">−10</button>
+          <input id="vb-seek" type="range" min="0" max="1" step="1" value="0" aria-label="Position">
+          <button id="vb-fwd" class="vb-btn vb-txt" title="Avancer de 30 s">+30</button>
+          <span id="vb-time" class="vb-time">0:00</span>
+          <button id="vb-full" class="vb-btn" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+      </div>
+      <div id="modal-side" class="modal-side"></div>
+    </div>
+  </div>
+</div>
+
+<script src="theme.js"></script>
+<script src="vendor/mpegts.js"></script>
+<script src="vendor/hls.min.js"></script>
+<script src="scores.js"></script>
+<script src="app.js"></script>
+<script src="sport.js"></script>
+<script src="features.js"></script>
+<script src="tracks.js"></script>
+<script src="discover.js"></script>
+<script src="update.js"></script>
+</body>
+</html>
