@@ -515,6 +515,13 @@ function applyPendingUpdate() {
   try { ofs.unlinkSync(file + '.json'); } catch {}
   return false;
 }
+// Fenêtre Scores détachée : « regarder ce match » est joué dans la fenêtre principale
+ipcMain.on('scores:watch', (_e, m) => {
+  if (!mainWin) return;
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.focus();
+  mainWin.webContents.send('scores:watch', m);
+});
 ipcMain.handle('update:page', () => { if (upd.info && upd.info.page) shell.openExternal(upd.info.page); return true; });
 
 app.on('will-quit', () => {

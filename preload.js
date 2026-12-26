@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('iptv', {
   updateInstall: () => ipcRenderer.invoke('update:install'),
   updatePage: () => ipcRenderer.invoke('update:page'),
   onUpdateProgress: (cb) => ipcRenderer.on('update:progress', (_e, p) => cb(p)),
+  scoresWatch: (m) => ipcRenderer.send('scores:watch', m),
+  onScoresWatch: (cb) => ipcRenderer.on('scores:watch', (_e, m) => cb(m)),
   log: (line) => ipcRenderer.send('journal', String(line).slice(0, 500)),
   onScoresDocked: (cb) => ipcRenderer.on('scores:docked', () => cb())
 });

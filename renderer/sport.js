@@ -442,19 +442,46 @@ function channelForMatch(m) {
     }
   }
   const list = [...cands.values()].sort((x, y) => (y.both - x.both) || x.gap - y.gap);
-  if (!list.length) { logMatchChannel(m, [], null); return null; }
   const home = homeCountry();
   const origin = FEED_ORIGIN[m.feedName] || null;
-  // Ta langue d'abord, sinon l'anglais (US pour la NBA / NHL), jamais une chaîne d'une autre langue au hasard
-  const order = [home, origin, 'US', 'UK', 'CA'].filter(Boolean);
-  let pick = null;
-  for (const cc of order) {
-    const f = list.find((x) => countryOf(x.c) === cc && !isOverseas(x.c)) || list.find((x) => countryOf(x.c) === cc);
-    if (f) { pick = f.c; break; }
-  }
-  logMatchChannel(m, list.map((x) => x.c), pick);
-  return pick;
+  const inCountry = (cc) => (list.find((x) => countryOf(x.c) === cc && !isOverseas(x.c)) || list.find((x) => countryOf(x.c) === cc) || {}).c;
+  // 1. ta langue ; 2. NBA / NHL / NFL : la chaîne de l'équipe (domicile d'abord) ; 3. l'anglais (US, UK, Canada)
+  let pick = inCountry(home) || null;
+  if (!pick && US_LEAGUE_TAG[m.feedName]) pick = teamChannels(m.a, m.feedName)[0] || teamChannels(m.b, m.feedName)[0] || null;
+  if (!pick) for (const cc of [origin, 'US', 'UK', 'CA'].filter(Boolean)) { pick = inCountry(cc); if (pick) break; }
+  logMatchChannel(m, list.map((x) => x.c), pick || null);
+  return pick || null;
 }
+
+// Chaînes américaines dédiées à une équipe (ex. « US| NBA Lakers », « Boston Bruins HD »)
+const US_LEAGUE_TAG = { NBA: 'nba', NHL: 'nhl', NFL: 'nfl' };
+const TEAM_CH = new Map();
+function teamChannels(t, league) {
+  const tag = US_LEAGUE_TAG[league];
+  if (!tag || !t || !S.live || !S.live.length) return [];
+  const key = league + '|' + (t.full || t.name) + '|' + S.live.length;
+  if (TEAM_CH.has(key)) return TEAM_CH.get(key);
+  const nick = norm(t.name), full = norm(t.full || '');
+  const nickRe = nick.length >= 3 ? new RegExp('(^| )' + escRe(nick) + '( |$)') : null;
+  const tagRe = new RegExp('(^| )' + tag + '( |$)');
+  const cats = new Map((S.liveCats || []).map((c) => [String(c.category_id), norm(c.category_name)]));
+  const res = S.live.filter((c) => {
+    const n = norm(c.name), cat = cats.get(String(c.category_id)) || '';
+    if (full && full.includes(' ') && n.includes(full)) return true;
+    return !!(nickRe && nickRe.test(n) && tagRe.test(n + ' ' + cat));
+  }).sort((x, y) => (isOverseas(x) - isOverseas(y)) || ((countryOf(x) === 'US' ? 0 : 1) - (countryOf(y) === 'US' ? 0 : 1)));
+  TEAM_CH.set(key, res);
+  return res;
+}
+// Clic droit sur un match en direct dans Scores : on lance sa chaîne
+function watchMatch(m) {
+  m = { ...m, feedName: m.feedName || m.league };
+  const ch = channelForMatch(m);
+  if (!ch) { showToast('Aucune chaîne trouvée pour ' + m.a.name + ' – ' + m.b.name); return; }
+  showToast('Lancement de ' + ch.name);
+  watch(ch);
+}
+if (window.iptv.onScoresWatch) window.iptv.onScoresWatch((m) => watchMatch(m));
 const loggedMatch = new Set();
 function logMatchChannel(m, chans, pick) {
   const k = m.key + '|' + (pick ? pick.stream_id : '-') + '|' + chans.length;

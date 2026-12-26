@@ -168,10 +168,19 @@ class ScoresPanel {
     const pinnedSports = new Set([...this.pins].map((k) => (SCORE_FEEDS.find((f) => k.startsWith(f.path + '/')) || {}).sport));
     const feeds = SCORE_FEEDS.filter((f) => this.sport === 'all' || f.sport === this.sport || pinnedSports.has(f.sport));
     if (this.sport === 'fav' && !this.pins.size) { this.loading = false; this.matches = []; this.render(); return; }
-    const results = await Promise.allSettled(feeds.map((f) => window.iptv.get(SCORE_BASE + f.path + '/scoreboard').then((r) => {
-      if (!r.ok) throw new Error(r.error);
-      return parseFeed(r.data, f);
-    })));
+    // La NFL fonctionne par semaine : on demande aussi explicitement les matchs du jour (heure de France et heure US)
+    const ymd = (d) => '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+    const us = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    const nflDates = [...new Set([ymd(new Date()), ymd(us)])];
+    const getFeed = async (f) => {
+      const qs = f.sport === 'nfl' ? [''].concat(nflDates.map((d) => '?dates=' + d)) : [''];
+      const rs = await Promise.all(qs.map((q) => window.iptv.get(SCORE_BASE + f.path + '/scoreboard' + q).catch((e) => ({ ok: false, error: e.message }))));
+      if (!rs.some((r) => r.ok)) throw new Error(rs[0].error);
+      const seen = new Set(), out = [];
+      for (const r of rs) if (r.ok) for (const x of parseFeed(r.data, f)) if (!seen.has(x.key)) { seen.add(x.key); out.push(x); }
+      return out;
+    };
+    const results = await Promise.allSettled(feeds.map(getFeed));
     const all = []; let failed = 0;
     results.forEach((r) => { if (r.status === 'fulfilled') all.push(...r.value); else failed++; });
     this.loading = false;
@@ -309,6 +318,14 @@ class ScoresPanel {
       teams.setAttribute('aria-expanded', String(isOpen));
       teams.title = isOpen ? 'Masquer les détails' : (m.sport === 'foot' ? 'Voir les buteurs, passeurs et stats' : m.sport === 'basket' ? 'Voir les meilleurs joueurs' : 'Voir les stats du match');
       teams.onclick = () => this.toggleOpen(m);
+    }
+    if (m.state === 'in') {
+      item.title = 'Clic droit : regarder ce match';
+      item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const lite = { key: m.key, sport: m.sport, league: m.league, startTs: m.startTs, a: m.a, b: m.b };
+        if (typeof watchMatch === 'function') watchMatch(lite); else window.iptv.scoresWatch(lite);
+      });
     }
     const lead = winnerSide(m);
     for (const [t, side] of [[m.a, 'a'], [m.b, 'b']]) {
