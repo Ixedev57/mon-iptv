@@ -199,7 +199,8 @@ class ScoresPanel {
       return;
     }
     const now = Date.now();
-    this.history.push({ at: now, matches: all });
+    this.needFeeds = new Set(feeds.map((f) => f.path));
+    this.history.push({ at: now, matches: all, feeds: this.needFeeds });
     // On garde ce qu'il faut pour le retard choisi (+ une marge)
     const keep = now - delayMs() - 120000;
     while (this.history.length > 2 && this.history[1].at < keep) this.history.shift();
@@ -210,8 +211,13 @@ class ScoresPanel {
   // Choisit l'instantané à afficher : celui d'il y a « retard » secondes (anti-spoil)
   pickSnapshot() {
     const limit = Date.now() - delayMs();
+    // Un instantané ne compte que s'il contient les sports affichés (sinon, après un changement
+    // d'onglet, on montrerait pendant 30 s un ancien instantané sans les matchs de ce sport)
+    const need = this.needFeeds;
+    const covers = (s) => !need || !s.feeds || [...need].every((p) => s.feeds.has(p));
     let idx = -1;
-    for (let i = 0; i < this.history.length; i++) if (this.history[i].at <= limit) idx = i;
+    for (let i = 0; i < this.history.length; i++) if (this.history[i].at <= limit && covers(this.history[i])) idx = i;
+    if (idx === -1) idx = this.history.findIndex(covers);
     if (idx === -1) idx = 0; // au démarrage : pas encore d'historique
     return idx;
   }

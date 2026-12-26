@@ -1,11 +1,11 @@
 {
-  "version": "0.17.2",
+  "version": "0.17.3",
   "electron": 45,
   "asar": "update/app.asar",
-  "size": 1367915,
-  "sha256": "f27be54eb3ae6536d29e01857c2deaa0475ff008497361a606d04cbfe829bbc5",
+  "size": 1368394,
+  "sha256": "bf40304cf4f527ec37552ec449ddf2c42b0fb20c6beb822638e782a4abf0a9f5",
   "notes": [
-    "Scores NFL : diagnostic pour retrouver les matchs du jour"
+    "Scores : les matchs s’affichent tout de suite quand tu changes d’onglet (NFL…), sans attendre les 30 s de retard"
   ],
   "page": "https://github.com/Ixedev57/mon-iptv"
 }
