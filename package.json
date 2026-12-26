@@ -1,7 +1,7 @@
 {
   "name": "mon-iptv",
   "productName": "Mon IPTV",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "Lecteur IPTV Xtream perso",
   "main": "main.js",
   "private": true,

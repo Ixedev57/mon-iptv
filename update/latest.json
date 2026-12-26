@@ -1,12 +1,11 @@
 {
-  "version": "0.16.3",
+  "version": "0.16.4",
   "electron": 45,
   "asar": "update/app.asar",
   "size": 1356147,
-  "sha256": "f85c990e0249753d6d3c8b84da9e13926843dd5e6aa1c728664fb4daceae7529",
+  "sha256": "1af1d4e69ecf571971bc776ceab778217b8a045347a78026ece231bc2133654d",
   "notes": [
-    "Installation de la mise à jour sans fenêtre de terminal",
-    "Chaînes d’outre-mer proposées après les autres chaînes FR"
+    "Test : mise à jour sans fenêtre de terminal"
   ],
   "page": "https://github.com/Ixedev57/mon-iptv"
 }
