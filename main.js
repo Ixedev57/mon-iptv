@@ -386,7 +386,8 @@ ipcMain.handle('transcode:url', (_e, src, live, mode, ss) => {
 // --- Mises à jour : l'appli regarde la dernière version publiée sur GitHub ---
 // Seul le fichier app.asar (le code de l'appli, ~1,5 Mo) est téléchargé ; il remplace l'ancien au redémarrage.
 const UPDATE_REPO = process.env.MONIPTV_UPDATE_REPO || 'Ixedev57/mon-iptv';
-const UPDATE_API = process.env.MONIPTV_UPDATE_API || 'https://api.github.com';
+// Le dépôt contient update/latest.json (version, notes) et update/app.asar (le code de l'appli)
+const UPDATE_RAW = process.env.MONIPTV_UPDATE_RAW || `https://raw.githubusercontent.com/${UPDATE_REPO}/main`;
 const upd = { info: null, file: null };
 function cmpVer(a, b) {
   const pa = String(a).replace(/^v/i, '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
@@ -394,24 +395,23 @@ function cmpVer(a, b) {
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
   return 0;
 }
-const ghHeaders = { 'User-Agent': 'MonIPTV-updater', Accept: 'application/vnd.github+json' };
+const ghHeaders = { 'User-Agent': 'MonIPTV-updater', 'Cache-Control': 'no-cache' };
 ipcMain.handle('update:check', async () => {
   const current = app.getVersion();
   try {
-    const r = await net.fetch(`${UPDATE_API}/repos/${UPDATE_REPO}/releases/latest`, { headers: ghHeaders });
+    const r = await net.fetch(`${UPDATE_RAW}/update/latest.json?t=${Date.now()}`, { headers: ghHeaders, cache: 'no-store' });
     if (r.status === 404) return { ok: true, current, update: null };
     if (!r.ok) return { ok: false, current, error: 'GitHub a répondu ' + r.status };
     const j = await r.json();
-    const latest = String(j.tag_name || '').replace(/^v/i, '');
+    const latest = String(j.version || '').replace(/^v/i, '');
     if (!latest || cmpVer(latest, current) <= 0) { upd.info = null; return { ok: true, current, update: null }; }
-    const asset = (j.assets || []).find((a) => a.name === 'app.asar');
-    // « electron: 45 » dans le texte de la version : si le moteur change, il faut la version complète
-    const em = /electron\s*[:=]\s*(\d+)/i.exec(j.body || '');
-    const full = !asset || (em && Number(em[1]) !== Number(process.versions.electron.split('.')[0]));
-    upd.info = { version: latest, url: asset && asset.browser_download_url, size: asset ? asset.size : 0, digest: asset && asset.digest, page: j.html_url, full: !!full };
-    const notes = String(j.body || '').split(/\r?\n/).filter((l) => l.trim() && !/^\s*electron\s*[:=]/i.test(l)).slice(0, 12).join('\n');
+    // Si le moteur (Electron) change, il faut retélécharger l'appli complète
+    const full = !j.asar || (j.electron && Number(j.electron) !== Number(process.versions.electron.split('.')[0]));
+    const page = j.page || `https://github.com/${UPDATE_REPO}`;
+    upd.info = { version: latest, url: j.asar && (/^https?:/.test(j.asar) ? j.asar : `${UPDATE_RAW}/${j.asar}`), size: Number(j.size) || 0, digest: j.sha256 ? 'sha256:' + j.sha256 : '', page, full: !!full };
+    const notes = (Array.isArray(j.notes) ? j.notes.map((n) => '• ' + n) : String(j.notes || '').split(/\r?\n/)).filter((l) => l.trim()).slice(0, 12).join('\n');
     journal('[mise à jour] version ' + latest + ' disponible (actuelle ' + current + ')' + (full ? ', version complète nécessaire' : ''));
-    return { ok: true, current, update: { version: latest, size: upd.info.size, notes, full: upd.info.full, page: j.html_url } };
+    return { ok: true, current, update: { version: latest, size: upd.info.size, notes, full: upd.info.full, page } };
   } catch (e) { return { ok: false, current, error: e.message }; }
 });
 ipcMain.handle('update:download', async (evt) => {
@@ -421,7 +421,7 @@ ipcMain.handle('update:download', async (evt) => {
   const dir = process.env.MONIPTV_UPDATE_DIR || process.resourcesPath;
   const target = path.join(dir, 'app.asar.new');
   try {
-    const r = await net.fetch(info.url, { headers: { 'User-Agent': ghHeaders['User-Agent'] } });
+    const r = await net.fetch(info.url + (info.url.includes('?') ? '&' : '?') + 'v=' + info.version, { headers: ghHeaders, cache: 'no-store' });
     if (!r.ok) return { ok: false, error: 'Téléchargement refusé (' + r.status + ')' };
     const total = Number(r.headers.get('content-length')) || info.size || 0;
     const hash = crypto.createHash('sha256');

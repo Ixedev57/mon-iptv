@@ -13,12 +13,9 @@ Aucun identifiant ni adresse de serveur n'est dans ce code : on se connecte dans
 
 ## Installer
 
-Télécharge la dernière version dans [Releases](../../releases) :
+Demande la dernière version complète (Windows ou Mac) à la personne qui t'a donné l'appli. Ensuite, les mises à jour se font depuis l'appli : un bouton apparaît en bas à gauche.
 
-- **Windows** : `Mon-IPTV-Windows.zip`, décompresse puis lance `Mon IPTV.exe`.
-- **Mac** : `Mon-IPTV-Mac.zip`, décompresse, glisse « Mon IPTV » dans Applications. Au premier lancement : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».
-
-Ensuite, les mises à jour se font depuis l'appli (bouton en bas à gauche).
+Sur Mac, au premier lancement : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».
 
 ## Développer
 
@@ -32,7 +29,7 @@ La conversion vidéo utilise [FFmpeg](https://ffmpeg.org) : place l'exécutable 
 ## Publier une mise à jour
 
 1. Monter `version` dans `package.json`.
-2. Construire l'appli (`@electron/packager`) et récupérer `resources/app.asar`.
-3. Créer une release `vX.Y.Z` avec le fichier `app.asar` (et la ligne `electron: 45` dans le texte tant que la version d'Electron ne change pas).
+2. Construire l'appli (`@electron/packager`) et copier `resources/app.asar` dans `update/app.asar`.
+3. Mettre à jour `update/latest.json` (version, taille, empreinte sha256, notes ; `electron` = version majeure d'Electron).
 
-Les applis installées proposent alors la mise à jour toute seules.
+Les applis installées lisent `update/latest.json` et proposent la mise à jour toutes seules.

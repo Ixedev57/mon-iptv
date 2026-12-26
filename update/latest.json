@@ -1,0 +1,12 @@
+{
+  "version": "0.16.1",
+  "electron": 45,
+  "asar": "update/app.asar",
+  "size": 1354355,
+  "sha256": "80181ee8903a5bb0d93307a089a19a3a3352438a622f93d8545739ed86078d47",
+  "notes": [
+    "Mise à jour en un clic depuis GitHub",
+    "Chaînes d’outre-mer proposées après les autres chaînes FR"
+  ],
+  "page": "https://github.com/Ixedev57/mon-iptv"
+}
